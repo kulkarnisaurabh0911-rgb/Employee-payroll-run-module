@@ -1,0 +1,287 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Payroll Run Module</title>
+
+    <style>
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg,#1e3c72,#2a5298);
+            min-height: 100vh;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e3c72;
+            margin-bottom: 25px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            align-items: end;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #444;
+        }
+
+        input {
+            width: 150px;
+            padding: 12px;
+            border: 2px solid #dcdcdc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+            input:focus {
+                outline: none;
+                border-color: #2a5298;
+            }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background: #2a5298;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+            button:hover {
+                background: #1e3c72;
+                transform: translateY(-2px);
+            }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        thead {
+            background: #2a5298;
+            color: white;
+        }
+
+        th {
+            padding: 15px;
+            text-align: center;
+        }
+
+        td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f5f7fb;
+        }
+
+        tbody tr:hover {
+            background: #e8f0ff;
+        }
+
+        .gross {
+            color: #1b5e20;
+            font-weight: bold;
+        }
+
+        .deduction {
+            color: #c62828;
+            font-weight: bold;
+        }
+
+        .net {
+            color: #1565c0;
+            font-weight: bold;
+            font-size: 15px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #777;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="card">
+
+            <h1> Employee Payroll Run Module</h1>
+
+            <div class="controls">
+
+                <div class="input-group">
+                    <label>Month</label>
+                    <input type="number" id="month" min="1" max="12">
+                </div>
+
+                <div class="input-group">
+                    <label>Year</label>
+                    <input type="number" id="year">
+                </div>
+
+                <button onclick="runPayroll()">
+                    Run Payroll
+                </button>
+
+            </div>
+
+            <!-- ADD HERE -->
+            <div id="loading" style="display:none;">
+                Processing payroll...
+            </div>
+
+            <div class="table-container">
+                <table id="tbl"></table>
+            </div>
+
+            <div class="footer">
+                Payroll Management System
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        async function runPayroll() {
+            let month =
+                document.getElementById("month").value;
+
+            let year =
+                document.getElementById("year").value;
+
+            if (month == "" || year == "") {
+                alert("Please enter Month and Year");
+                return;
+            }
+
+            let response = await fetch(
+                "https://localhost:7068/api/payroll/run",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        month: month,
+                        year: year
+                    })
+                });
+
+            if (response.status === 409) {
+                alert("Payroll already exists for this month.");
+                return;
+            }
+
+            loadPayroll(month, year);
+        }
+
+        async function loadPayroll(month, year) {
+            let response =
+                await fetch(
+                    `https://localhost:7068/api/payroll/${month}/${year}`);
+
+            let data = await response.json();
+
+            let html = `
+        <thead>
+            <tr>
+                <th>Employee ID</th>
+                <th>Employee Name</th>
+                <th>Basic Salary</th>
+                <th>Working Days</th>
+                <th>Days Present</th>
+                <th>Gross Pay</th>
+                <th>PF Deduction</th>
+                <th>Professional Tax</th>
+                <th>Net Pay</th>
+            </tr>
+        </thead>
+        <tbody>`;
+
+            data.forEach(x => {
+                html += `
+            <tr>
+                <td>${x.employeeId}</td>
+
+                <td>${x.name}</td>
+
+                <td>₹ ${Number(x.basicSalary).toLocaleString()}</td>
+
+                <td>${x.workingDays}</td>
+
+                <td>${x.daysPresent}</td>
+
+                <td class="gross">
+                    ₹ ${Number(x.grossPay).toLocaleString()}
+                </td>
+
+                <td class="deduction">
+                    ₹ ${Number(x.pfDeduction).toLocaleString()}
+                </td>
+
+                <td class="deduction">
+                    ₹ ${Number(x.professionalTax).toLocaleString()}
+                </td>
+
+                <td class="net">
+                    ₹ ${Number(x.netPay).toLocaleString()}
+                </td>
+            </tr>`;
+            });
+
+            html += "</tbody>";
+
+            document.getElementById("tbl").innerHTML = html;
+        }
+
+    </script>
+
+</body>
+</html>
